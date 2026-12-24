@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { currentUser, startDiscordAuthPopup, logout } from "./auth.ts";
+  import { onMount } from "svelte";
+  import { authStatus, currentUser, ensureAuth, startDiscordAuthPopup, logout } from "./auth.ts";
+
+  onMount(() => { ensureAuth(); });
 
   async function startPopupFlow() {
     try {
@@ -10,7 +13,9 @@
   }
 </script>
 
-{#if $currentUser && $currentUser.provider === "discord"}
+{#if $authStatus === "unknown"}
+  <div class="auth-skeleton" aria-hidden="true"></div>
+{:else if $currentUser && $currentUser.provider === "discord"}
   <!-- Connected state -->
   <div class="discord-connected">
     {#if $currentUser.avatar}
@@ -19,9 +24,7 @@
         alt=""
         class="avatar"
       />
-    {:else if !$currentUser}
-  <!-- Signed out only: when signed in via the other provider, render
-       nothing so mounting both buttons shows just the connected state. -->
+    {:else}
       <div class="avatar placeholder">?</div>
     {/if}
     <span class="label">
@@ -31,8 +34,8 @@
       Disconnect
     </button>
   </div>
-{:else}
-  <!-- Sign‑in button -->
+{:else if $authStatus === "signed-out"}
+  <!-- Sign-in button: signed-in via the other provider renders nothing. -->
   <button class="discord-btn" onclick={startPopupFlow}>
     <svg
         class="discord-icon"
@@ -51,6 +54,7 @@
 {/if}
 
 <style>
+  .auth-skeleton { width: 13.5rem; height: 2.5rem; border-radius: var(--reold-auth-radius, 0.5rem); background: var(--reold-auth-hover-bg, rgba(128,128,128,0.25)); opacity: 0.5; }
   .discord-btn {
     --_bg: var(--reold-auth-bg, black);
     --_fg: var(--reold-auth-fg, white);

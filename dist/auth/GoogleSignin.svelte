@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { currentUser, startGoogleAuthPopup, logout } from "./auth.js";
+  import { onMount } from "svelte";
+  import { authStatus, currentUser, ensureAuth, startGoogleAuthPopup, logout } from "./auth.js";
+
+  onMount(() => { ensureAuth(); });
 
   async function startPopupFlow() {
     try {
@@ -10,14 +13,14 @@
   }
 </script>
 
-{#if $currentUser && $currentUser.provider === "google"}
+{#if $authStatus === "unknown"}
+  <div class="auth-skeleton" aria-hidden="true"></div>
+{:else if $currentUser && $currentUser.provider === "google"}
   <!-- Connected state. Google avatar claim is a full URL, unlike Discord's hash. -->
   <div class="google-connected">
     {#if $currentUser.avatar}
       <img src={$currentUser.avatar} alt="" class="avatar" referrerpolicy="no-referrer" />
-    {:else if !$currentUser}
-  <!-- Signed out only: when signed in via the other provider, render
-       nothing so mounting both buttons shows just the connected state. -->
+    {:else}
       <div class="avatar placeholder">?</div>
     {/if}
     <span class="label">
@@ -27,8 +30,8 @@
       Disconnect
     </button>
   </div>
-{:else}
-  <!-- Sign-in button -->
+{:else if $authStatus === "signed-out"}
+  <!-- Sign-in button: signed-in via the other provider renders nothing. -->
   <button class="google-btn" onclick={startPopupFlow}>
     <svg class="google-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
       <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
@@ -41,6 +44,7 @@
 {/if}
 
 <style>
+  .auth-skeleton { width: 13.5rem; height: 2.5rem; border-radius: var(--reold-auth-radius, 0.5rem); background: var(--reold-auth-hover-bg, rgba(128,128,128,0.25)); opacity: 0.5; }
   .google-btn {
     --_bg: var(--reold-auth-bg, black);
     --_fg: var(--reold-auth-fg, white);
