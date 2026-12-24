@@ -22,7 +22,7 @@ export declare const currentUser: import("svelte/store").Readable<{
     email?: string;
     email_verified?: boolean;
 } | null>;
-/** Silently verify an existing token on app mount */
+/** Silently verify existing tokens on app mount (every signed-in provider) */
 export declare function initAuth(): Promise<void>;
 /** Process ?jwt=...&auth=... from the URL — handles the redirect fallback when the popup was blocked */
 export declare function processAuthFromUrl(): void;
@@ -30,6 +30,9 @@ export declare function processAuthFromUrl(): void;
 export declare function handlePopupAuth(token: string, user: UserData): void;
 /** Log out a provider */
 export declare function logout(provider: string): void;
-/** Opens the Discord auth popup and resolves when logged in, rejects if blocked/closed */
+export type AuthProvider = 'discord' | 'google';
+/** Opens the provider auth popup and resolves when logged in, rejects if blocked/closed */
+export declare function startAuthPopup(provider: AuthProvider): Promise<void>;
 export declare function startDiscordAuthPopup(): Promise<void>;
+export declare function startGoogleAuthPopup(): Promise<void>;
 export {};

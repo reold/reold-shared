@@ -1,0 +1,12 @@
+name = "auth"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+# workers.dev subdomain gives https://auth.reold.workers.dev
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://reold.github.io,https://reold.top,https://svara.reold.top,https://melana.reold.top"
+DEFAULT_APP_ORIGIN = "https://reold.top"
+JWT_TTL_SECONDS = "2592000"
+# Secrets (wrangler secret put): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET,
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, JWT_SECRET

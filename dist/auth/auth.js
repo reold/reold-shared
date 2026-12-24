@@ -29,52 +29,49 @@ const AUTH_SERVER = 'https://auth.reold.workers.dev';
 const ALLOWED_ORIGIN = 'https://auth.reold.workers.dev';
 function decodeJwt(token) {
     try {
-        const payload = token.split('.')[1];
-        return JSON.parse(atob(payload));
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
     }
     catch {
         return null;
     }
 }
 /* ---------- public API ---------- */
-/** Silently verify an existing token on app mount */
+/** Silently verify existing tokens on app mount (every signed-in provider) */
 export async function initAuth() {
     const state = get(authState);
-    const providers = Object.keys(state);
-    if (providers.length === 0)
-        return;
-    const provider = providers[0];
-    const { token } = state[provider];
-    try {
-        const res = await fetch(`${AUTH_SERVER}/discord/me`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!res.ok) {
-            // invalid / expired → clear
+    for (const provider of Object.keys(state)) {
+        const { token } = state[provider];
+        try {
+            const res = await fetch(`${AUTH_SERVER}/${provider}/me`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!res.ok) {
+                authState.update((s) => {
+                    delete s[provider];
+                    return s;
+                });
+                continue;
+            }
+            const user = await res.json();
             authState.update((s) => {
-                delete s[provider];
+                s[provider] = {
+                    token,
+                    user: {
+                        id: user.id,
+                        username: user.username,
+                        avatar: user.avatar,
+                        email: user.email,
+                        email_verified: user.email_verified,
+                        provider
+                    }
+                };
                 return s;
             });
-            return;
         }
-        const user = await res.json();
-        authState.update((s) => {
-            s[provider] = {
-                token,
-                user: {
-                    id: user.id,
-                    username: user.username,
-                    avatar: user.avatar,
-                    email: user.email,
-                    email_verified: user.email_verified,
-                    provider
-                }
-            };
-            return s;
-        });
-    }
-    catch {
-        console.warn('Auth verification failed, using cached data');
+        catch {
+            console.warn('Auth verification failed, using cached data');
+        }
     }
 }
 /** Process ?jwt=...&auth=... from the URL — handles the redirect fallback when the popup was blocked */
@@ -116,24 +113,24 @@ export function logout(provider) {
         return s;
     });
 }
-/** Opens the Discord auth popup and resolves when logged in, rejects if blocked/closed */
-export function startDiscordAuthPopup() {
+/** Opens the provider auth popup and resolves when logged in, rejects if blocked/closed */
+export function startAuthPopup(provider) {
     return new Promise((resolve, reject) => {
         const origin = window.location.origin;
-        const popupUrl = `${AUTH_SERVER}/discord?popup=1&origin=${encodeURIComponent(origin)}`;
-        const popup = window.open(popupUrl, 'discord-auth', 'width=500,height=650');
+        const popupUrl = `${AUTH_SERVER}/${provider}?popup=1&origin=${encodeURIComponent(origin)}`;
+        const popup = window.open(popupUrl, `${provider}-auth`, 'width=500,height=650');
         if (!popup) {
-            // Popup blocked → fallback to full redirect; processAuthFromUrl()
+            // Popup blocked -> fallback to full redirect; processAuthFromUrl()
             // picks up the result once the browser lands back on this page.
-            window.location.href = `${AUTH_SERVER}/discord`;
+            window.location.href = `${AUTH_SERVER}/${provider}`;
             return reject(new Error('Popup blocked'));
         }
         const handleMessage = (event) => {
             if (event.origin !== ALLOWED_ORIGIN)
                 return;
             const data = event.data;
-            if (data && data.type === 'discord-auth' && data.token && data.user) {
-                handlePopupAuth(data.token, data.user);
+            if (data && data.type === `${provider}-auth` && data.token && data.user) {
+                handlePopupAuth(data.token, { ...data.user, provider });
                 popup.close();
                 window.removeEventListener('message', handleMessage);
                 clearInterval(checkClosed);
@@ -149,4 +146,10 @@ export function startDiscordAuthPopup() {
             }
         }, 500);
     });
+}
+export function startDiscordAuthPopup() {
+    return startAuthPopup('discord');
+}
+export function startGoogleAuthPopup() {
+    return startAuthPopup('google');
 }

@@ -13,3 +13,16 @@ This repo contains some commonly used modules in Reold web apps. Some of these i
   });
 </script>
 ```
+## Google sign-in
+Same flow as Discord, same Reold JWT. Render both buttons and let the user pick:
+
+```svelte
+<script>
+  import { DiscordSignin, GoogleSignin } from 'reold-shared';
+</script>
+
+<DiscordSignin />
+<GoogleSignin />
+```
+
+Backend + deploy steps: see `CONTEXT.md` and `auth-worker/`.
