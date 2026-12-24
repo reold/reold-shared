@@ -7,13 +7,14 @@ committed, so **rebuild + commit dist with every src change**
 
 ## Auth architecture (2026-12-24)
 
-- Backend: Cloudflare Worker `https://auth.reold.workers.dev`, the single
-  sign-in source for all Reold apps. Source now lives in `auth-worker/`
-  (previously deployed with no source in git — this is a reconstruction
-  matching the live contract, plus Google; verify env/secret names against
-  the live worker before first deploy from here).
-- Providers: Discord (live) and Google (added 2026-12-24, needs worker
-  deploy + Google console config, see below). Both are OAuth2
+- Backend: Cloudflare Worker `https://auth.reold.top` (custom domain;
+  `auth.reold.workers.dev` still serves as fallback), the single
+  sign-in source for all Reold apps. Source lives in `auth-worker/`.
+  Deployed 2026-12-24 via CF API with `keep_bindings: [secret_text]`
+  so JWT_SECRET/Discord secrets were preserved.
+- Providers: Discord and Google, both live 2026-12-24 (Google/Discord
+  consoles have `https://auth.reold.top/{provider}/callback`; redirect
+  URIs are host-derived, so workers.dev flow uses its own callback). Both are OAuth2
   authorization-code, popup-first with full-redirect fallback, and both
   mint the **same Reold JWT** (HS256):
   `{sub, username, avatar, email, email_verified, provider, iat, exp}`.
@@ -21,8 +22,13 @@ committed, so **rebuild + commit dist with every src change**
   (client builds CDN URL) / Google full picture URL.
 - Client contract: `GET /{provider}?popup=1&origin=<app origin>`,
   callback `postMessage {type:'{provider}-auth', token, user}` from the
-  auth origin, or redirect back with `?jwt=...&auth={provider}`;
-  `GET /{provider}/me` with Bearer JWT verifies.
+  auth origin, or `GET /{provider}?return=<allowlisted app URL>` redirect
+  fallback landing back with `?jwt=...&auth={provider}` (return origin
+  allowlist-checked server-side, never an open redirect).
+  `GET /{provider}/me` and `GET /me` verify Bearer JWT **or** the
+  `reold_session` cookie. Callback on *.reold.top sets that cookie
+  `Domain=.reold.top; HttpOnly; Secure; SameSite=Lax` (value = Reold JWT)
+  so all Reold apps share sign-in; `GET /logout` clears it.
 - Client state: `localStorage['auth'] = {[provider]: {token, user}}`,
   `currentUser` = first provider. `initAuth()` verifies **every** provider
   against its own `/{provider}/me` (before 2026-12-24 it hardcoded
@@ -32,24 +38,23 @@ committed, so **rebuild + commit dist with every src change**
   Google OAuth client already exists (client id in rserve `config.js`,
   public); reuse that client for the auth worker, just add the redirect URI.
 
-## To make Google live (owner steps)
+## Deploying the auth worker
 
-1. Google Cloud Console → APIs & Services → Credentials → the existing
-   OAuth 2.0 Client (same one rserve uses) → Authorized redirect URIs: add
-   `https://auth.reold.workers.dev/google/callback`. Note the client secret.
-2. In `auth-worker/`: set secrets (never commit them):
-   `wrangler secret put GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and
-   confirm existing `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-   `JWT_SECRET` match the live worker — **if JWT_SECRET differs, all
-   existing Discord sessions invalidate on deploy**.
-3. `wrangler deploy`, then test: `GET /google` 302s to Google,
-   sign in from an allowlisted origin, `/google/me` returns the user.
-4. Apps opt in by rendering `<GoogleSignin />` next to `<DiscordSignin />`.
+- Secrets on the worker (names only): DISCORD_CLIENT_ID/SECRET,
+  GOOGLE_CLIENT_SECRET, FRONTEND_URL, JWT_SECRET; plain vars:
+  GOOGLE_CLIENT_ID, DISCORD_REDIRECT_URI
+  (=https://auth.reold.top/discord/callback), ALLOWED_ORIGINS,
+  DEFAULT_APP_ORIGIN, JWT_TTL_SECONDS.
+- **Never deploy in a way that drops secret_text bindings** — losing
+  JWT_SECRET invalidates all sessions. `wrangler deploy` preserves
+  secrets; CF API uploads must use `keep_bindings: [secret_text]` and
+  verify the new version's binding list before promoting it.
+- Apps opt in by rendering `<GoogleSignin />` next to `<DiscordSignin />`.
 
 ## Security notes
 
 - Popup target origin is allowlisted server-side (`ALLOWED_ORIGINS` var);
   tokens are never postMessaged to arbitrary origins.
 - JWT in localStorage + redirect-fallback `?jwt=` are known tradeoffs
-  (XSS-exfiltratable, URL leakage); popup flow avoids the URL. Logout is
-  local-only, no server revocation.
+  (XSS-exfiltratable, URL leakage); popup flow avoids the URL. The
+  reold_session cookie is HttpOnly. No server revocation (stateless).
