@@ -50,23 +50,27 @@
 
 <style>
   .discord-btn {
+    --_bg: var(--reold-auth-bg, black);
+    --_fg: var(--reold-auth-fg, white);
+    --_border: var(--reold-auth-border, #d1d5db);
+    --_hover-bg: var(--reold-auth-hover-bg, #111);
     display: flex;
     align-items: center;
-    background: black;
-    color: white;
-    border: 1px solid #d1d5db;
-    border-radius: 0.5rem;
+    background: var(--_bg);
+    color: var(--_fg);
+    border: 1px solid var(--_border);
+    border-radius: var(--reold-auth-radius, 0.5rem);
     padding: 0.5rem 1.5rem;
     font-size: 0.875rem;
     font-weight: 500;
-    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--reold-auth-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     cursor: pointer;
     transition:
       background 0.15s,
       box-shadow 0.15s;
   }
   .discord-btn:hover {
-    background: #111;
+    background: var(--_hover-bg);
   }
   .discord-btn:focus {
     outline: none;
@@ -78,16 +82,17 @@
     margin-right: 0.5rem;
   }
   .btn-text {
-    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--reold-auth-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   .discord-connected {
+    --_muted: var(--reold-auth-muted, #d1d5db);
     display: flex;
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
-    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #d1d5db;
+    font-family: var(--reold-auth-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    color: var(--_muted);
   }
   .avatar {
     width: 1.25rem;
@@ -106,17 +111,60 @@
     color: white;
   }
   .label {
-    color: #d1d5db;
+    color: inherit;
   }
   .disconnect-btn {
     background: none;
     border: none;
-    color: #f87171;
+    color: var(--reold-auth-danger, #f87171);
     text-decoration: underline;
     cursor: pointer;
-    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--reold-auth-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
   .disconnect-btn:hover {
-    color: #fca5a5;
+    color: var(--reold-auth-danger-hover, #fca5a5);
+  }
+
+  /* Light defaults; host apps can override any --reold-auth-* variable,
+     or force light with data-theme="light" on an ancestor. */
+  @media (prefers-color-scheme: light) {
+    .discord-btn {
+      --_bg: var(--reold-auth-bg, #fff);
+      --_fg: var(--reold-auth-fg, #111827);
+      --_border: var(--reold-auth-border, #d1d5db);
+      --_hover-bg: var(--reold-auth-hover-bg, #f3f4f6);
+    }
+    .discord-connected {
+      --_muted: var(--reold-auth-muted, #374151);
+    }
+    .avatar.placeholder {
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .disconnect-btn {
+      color: var(--reold-auth-danger, #dc2626);
+    }
+    .disconnect-btn:hover {
+      color: var(--reold-auth-danger-hover, #b91c1c);
+    }
+  }
+  :global([data-theme="light"]) .discord-btn {
+    --_bg: var(--reold-auth-bg, #fff);
+    --_fg: var(--reold-auth-fg, #111827);
+    --_border: var(--reold-auth-border, #d1d5db);
+    --_hover-bg: var(--reold-auth-hover-bg, #f3f4f6);
+  }
+  :global([data-theme="light"]) .discord-connected {
+    --_muted: var(--reold-auth-muted, #374151);
+  }
+  :global([data-theme="light"]) .avatar.placeholder {
+    background: #e5e7eb;
+    color: #374151;
+  }
+  :global([data-theme="light"]) .disconnect-btn {
+    color: var(--reold-auth-danger, #dc2626);
+  }
+  :global([data-theme="light"]) .disconnect-btn:hover {
+    color: var(--reold-auth-danger-hover, #b91c1c);
   }
 </style>
