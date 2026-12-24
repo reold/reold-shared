@@ -47,7 +47,7 @@ test('google callback mints Reold JWT, /google/me verifies it', async () => {
 		);
 		assert.equal(me.status, 200);
 		const user = await me.json();
-		assert.equal(user.id, '123');
+		assert.equal(user.id, 'a@b.c'); assert.equal(user.pid, '123');
 		assert.equal(user.provider, 'google');
 		// same JWT must not pass as discord
 		const wrong = await worker.fetch(
@@ -87,4 +87,12 @@ test('callback sets .reold.top session cookie, /me accepts cookie, evil return r
 		const anon = await worker.fetch(new Request('https://auth.reold.top/me'), env);
 		assert.equal(anon.status, 401);
 	} finally { globalThis.fetch = realFetch; }
+});
+
+test('canonicalSub: verified email merges providers, unverified never does', async () => {
+	const { canonicalSub } = await import('../src/index.js');
+	assert.equal(canonicalSub({ provider: 'google', id: '1', email: 'A@B.c', email_verified: true }), 'a@b.c');
+	assert.equal(canonicalSub({ provider: 'discord', id: '2', email: 'a@b.c', email_verified: true }), 'a@b.c');
+	assert.equal(canonicalSub({ provider: 'discord', id: '2', email: 'a@b.c', email_verified: false }), 'discord:2');
+	assert.equal(canonicalSub({ provider: 'google', id: '1' }), 'google:1');
 });

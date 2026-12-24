@@ -1,8 +1,13 @@
 // Reold auth worker — single sign-in source for all Reold apps.
 // Providers: Discord + Google (OAuth2 authorization-code, popup or redirect).
 // Issues one Reold JWT (HS256) regardless of provider:
-//   { sub, username, avatar, email, email_verified, provider, iat, exp }
-// sub is namespaced per provider identity: Discord user id / Google sub.
+//   { sub, pid, username, avatar, email, email_verified, provider, iat, exp }
+// Identity is email-canonical: providers map to email, email maps to
+// app-held databases. sub = verified email (lowercase), so Google and
+// Discord with the same verified email are the same Reold account and
+// apps key their data by sub/email. pid keeps the provider's own id
+// (Discord avatar URLs need it). Unverified/missing email never merges:
+// sub falls back to "{provider}:{pid}".
 // avatar: Discord avatar hash (client builds CDN URL), Google full picture URL.
 //
 // Routes (contract the reold-shared client already speaks):
@@ -52,6 +57,12 @@ const PROVIDERS = {
 		})
 	}
 };
+
+export function canonicalSub(user) {
+	return user.email && user.email_verified
+		? String(user.email).trim().toLowerCase()
+		: `${user.provider}:${user.id}`;
+}
 
 const b64url = (buf) =>
 	btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -192,10 +203,12 @@ async function callback(env, request, providerName) {
 
 	const userRes = await fetch(p.userinfo, { headers: { Authorization: `Bearer ${access_token}` } });
 	if (!userRes.ok) return new Response('Userinfo failed', { status: 502 });
-	const user = { ...p.user(await userRes.json()), provider: providerName };
+	const raw = { ...p.user(await userRes.json()), provider: providerName };
+	const user = { ...raw, id: canonicalSub(raw), pid: raw.id };
 
 	const jwt = await signJwt(env, {
 		sub: user.id,
+		pid: raw.id,
 		username: user.username,
 		avatar: user.avatar,
 		email: user.email,
@@ -238,8 +251,12 @@ async function me(env, request, providerName) {
 	const claims = await verifyJwt(env, token);
 	if (!claims || (providerName && claims.provider && claims.provider !== providerName))
 		return json(env, request, { error: 'unauthorized' }, 401);
+	// Canonicalize pre-email-sub tokens too: verified email wins.
+	const sub = claims.email && claims.email_verified
+		? String(claims.email).trim().toLowerCase() : claims.sub;
 	return json(env, request, {
-		id: claims.sub,
+		id: sub,
+		pid: claims.pid || (sub === claims.sub ? claims.sub : undefined),
 		username: claims.username,
 		avatar: claims.avatar,
 		email: claims.email,

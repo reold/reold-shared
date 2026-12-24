@@ -1,7 +1,10 @@
 import { writable, derived, get } from 'svelte/store';
 
 export interface UserData {
+	/** Canonical account key: verified email (or provider:pid fallback). Apps key data by this. */
 	id: string;
+	/** Provider's own user id (e.g. for Discord avatar URLs). */
+	pid?: string;
 	username: string;
 	avatar: string | null;
 	email?: string;
@@ -94,6 +97,7 @@ function decodeJwt(token: string): Record<string, unknown> | null {
 function userFromMe(user: Record<string, unknown>, provider: string): UserData {
 	return {
 		id: user.id as string,
+		pid: user.pid as string | undefined,
 		username: user.username as string,
 		avatar: user.avatar as string | null,
 		email: user.email as string | undefined,
@@ -168,6 +172,7 @@ export function processAuthFromUrl() {
 	if (!decoded) return;
 	setSession(auth, jwt, {
 		id: decoded.sub as string,
+		pid: decoded.pid as string | undefined,
 		username: decoded.username as string,
 		avatar: decoded.avatar as string | null,
 		email: decoded.email as string | undefined,

@@ -20,7 +20,7 @@
   <div class="discord-connected">
     {#if $currentUser.avatar}
       <img
-        src="https://cdn.discordapp.com/avatars/{$currentUser.id}/{$currentUser.avatar}.png?size=32"
+        src="https://cdn.discordapp.com/avatars/{$currentUser.pid || $currentUser.id}/{$currentUser.avatar}.png?size=32"
         alt=""
         class="avatar"
       />

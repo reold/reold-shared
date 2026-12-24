@@ -1,5 +1,8 @@
 export interface UserData {
+    /** Canonical account key: verified email (or provider:pid fallback). Apps key data by this. */
     id: string;
+    /** Provider's own user id (e.g. for Discord avatar URLs). */
+    pid?: string;
     username: string;
     avatar: string | null;
     email?: string;
@@ -31,7 +34,10 @@ export declare const authStatus: import("svelte/store").Writable<AuthStatus>;
 export declare const authState: import("svelte/store").Writable<AuthState>;
 export declare const currentUser: import("svelte/store").Readable<{
     provider: string;
+    /** Canonical account key: verified email (or provider:pid fallback). Apps key data by this. */
     id: string;
+    /** Provider's own user id (e.g. for Discord avatar URLs). */
+    pid?: string;
     username: string;
     avatar: string | null;
     email?: string;

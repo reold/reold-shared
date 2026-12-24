@@ -57,6 +57,7 @@ function decodeJwt(token) {
 function userFromMe(user, provider) {
     return {
         id: user.id,
+        pid: user.pid,
         username: user.username,
         avatar: user.avatar,
         email: user.email,
@@ -133,6 +134,7 @@ export function processAuthFromUrl() {
         return;
     setSession(auth, jwt, {
         id: decoded.sub,
+        pid: decoded.pid,
         username: decoded.username,
         avatar: decoded.avatar,
         email: decoded.email,
