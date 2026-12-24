@@ -59,3 +59,32 @@ test('google callback mints Reold JWT, /google/me verifies it', async () => {
 		globalThis.fetch = realFetch;
 	}
 });
+
+test('callback sets .reold.top session cookie, /me accepts cookie, evil return refused', async () => {
+	const start = await worker.fetch(new Request('https://auth.reold.top/google?return=https://evil.example/x'), env);
+	const cookie = start.headers.get('set-cookie').split(';')[0];
+	const state = new URL(start.headers.get('location')).searchParams.get('state');
+	assert.equal(new URL(start.headers.get('location')).searchParams.get('redirect_uri'),
+		'https://auth.reold.top/google/callback');
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async (url) => String(url).includes('oauth2.googleapis.com')
+		? Response.json({ access_token: 'at' })
+		: Response.json({ sub: '9', name: 'A', email: 'a@b.c', email_verified: true });
+	try {
+		const cb = await worker.fetch(
+			new Request(`https://auth.reold.top/google/callback?code=abc&state=${state}`, { headers: { Cookie: cookie } }), env);
+		assert.equal(cb.status, 302);
+		assert.match(new URL(cb.headers.get('location')).origin, /reold\.top/);
+		assert.doesNotMatch(cb.headers.get('location'), /evil/);
+		const setCookies = cb.headers.getSetCookie ? cb.headers.getSetCookie() : [cb.headers.get('set-cookie')];
+		const session = setCookies.find((c) => c.startsWith('reold_session='));
+		assert.match(session, /Domain=\.reold\.top/);
+		assert.match(session, /HttpOnly/);
+		const me = await worker.fetch(new Request('https://auth.reold.top/me',
+			{ headers: { Cookie: session.split(';')[0] } }), env);
+		assert.equal(me.status, 200);
+		assert.equal((await me.json()).provider, 'google');
+		const anon = await worker.fetch(new Request('https://auth.reold.top/me'), env);
+		assert.equal(anon.status, 401);
+	} finally { globalThis.fetch = realFetch; }
+});
