@@ -46,8 +46,8 @@ export const currentUser = derived(authState, ($auth) => {
 authState.subscribe((state) => setAuthToStorage(state));
 
 /* ---------- helpers ---------- */
-const AUTH_SERVER = 'https://auth.reold.workers.dev';
-const ALLOWED_ORIGIN = 'https://auth.reold.workers.dev';
+const AUTH_SERVER = 'https://auth.reold.top';
+const ALLOWED_ORIGIN = 'https://auth.reold.top';
 
 function decodeJwt(token: string): Record<string, unknown> | null {
 	try {
@@ -67,7 +67,8 @@ export async function initAuth(): Promise<void> {
 		const { token } = state[provider];
 		try {
 			const res = await fetch(`${AUTH_SERVER}/${provider}/me`, {
-				headers: { Authorization: `Bearer ${token}` }
+				headers: { Authorization: `Bearer ${token}` },
+				credentials: 'include'
 			});
 			if (!res.ok) {
 				authState.update((s) => {
@@ -153,7 +154,7 @@ export function startAuthPopup(provider: AuthProvider): Promise<void> {
 		if (!popup) {
 			// Popup blocked -> fallback to full redirect; processAuthFromUrl()
 			// picks up the result once the browser lands back on this page.
-			window.location.href = `${AUTH_SERVER}/${provider}`;
+			window.location.href = `${AUTH_SERVER}/${provider}?return=${encodeURIComponent(window.location.href)}`;
 			return reject(new Error('Popup blocked'));
 		}
 
