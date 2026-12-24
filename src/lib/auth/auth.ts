@@ -62,6 +62,33 @@ function decodeJwt(token: string): Record<string, unknown> | null {
 
 /** Silently verify existing tokens on app mount (every signed-in provider) */
 export async function initAuth(): Promise<void> {
+	// Cookie SSO first: signing in on any *.reold.top app (or directly on
+	// auth.reold.top) sets the .reold.top session cookie, so /me discovers
+	// the session even when this origin has nothing in localStorage.
+	try {
+		const res = await fetch(`${AUTH_SERVER}/me`, { credentials: 'include' });
+		if (res.ok) {
+			const user = await res.json();
+			const provider = user.provider || 'google';
+			authState.update((s) => {
+				s[provider] = {
+					token: s[provider]?.token ?? '',
+					user: {
+						id: user.id,
+						username: user.username,
+						avatar: user.avatar,
+						email: user.email,
+						email_verified: user.email_verified,
+						provider
+					}
+				};
+				return s;
+			});
+			return;
+		}
+	} catch {
+		/* offline / cross-site cookie blocked: fall through to stored tokens */
+	}
 	const state = get(authState);
 	for (const provider of Object.keys(state)) {
 		const { token } = state[provider];
@@ -134,12 +161,13 @@ export function handlePopupAuth(token: string, user: UserData) {
 	});
 }
 
-/** Log out a provider */
+/** Log out a provider (also clears the .reold.top session cookie) */
 export function logout(provider: string) {
 	authState.update((s) => {
 		delete s[provider];
 		return s;
 	});
+	void fetch(`${AUTH_SERVER}/logout`, { credentials: 'include' }).catch(() => {});
 }
 
 export type AuthProvider = 'discord' | 'google';

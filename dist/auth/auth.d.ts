@@ -28,7 +28,7 @@ export declare function initAuth(): Promise<void>;
 export declare function processAuthFromUrl(): void;
 /** Store credentials from a successful popup flow */
 export declare function handlePopupAuth(token: string, user: UserData): void;
-/** Log out a provider */
+/** Log out a provider (also clears the .reold.top session cookie) */
 export declare function logout(provider: string): void;
 export type AuthProvider = 'discord' | 'google';
 /** Opens the provider auth popup and resolves when logged in, rejects if blocked/closed */
