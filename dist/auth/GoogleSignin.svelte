@@ -49,7 +49,7 @@
     padding: 0.5rem 1.5rem;
     font-size: 0.875rem;
     font-weight: 500;
-    font-family: "Courier New", monospace;
+    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     cursor: pointer;
     transition:
       background 0.15s,
@@ -68,7 +68,7 @@
     margin-right: 0.5rem;
   }
   .btn-text {
-    font-family: "Courier New", monospace;
+    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
 
   .google-connected {
@@ -76,7 +76,7 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
-    font-family: "Courier New", monospace;
+    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: #d1d5db;
   }
   .avatar {
@@ -104,7 +104,7 @@
     color: #f87171;
     text-decoration: underline;
     cursor: pointer;
-    font-family: "Courier New", monospace;
+    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   .disconnect-btn:hover {
     color: #fca5a5;
