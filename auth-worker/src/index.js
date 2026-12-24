@@ -7,10 +7,12 @@
 //
 // Routes (contract the reold-shared client already speaks):
 //   GET /{provider}?popup=1&origin=<app origin>  -> 302 to provider
-//   GET /{provider}                              -> 302 (redirect fallback)
+//   GET /{provider}?return=<allowlisted app URL> -> 302 (redirect fallback)
 //   GET /{provider}/callback?code&state          -> popup postMessage page,
-//        or 302 back to app with ?jwt=...&auth={provider}
-//   GET /{provider}/me  (Bearer Reold JWT)       -> user JSON / 401
+//        or 302 back to return URL with ?jwt=...&auth={provider}
+//   GET /{provider}/me  (Bearer JWT or reold_session cookie) -> user / 401
+// On *.reold.top the callback also sets a Domain=.reold.top HttpOnly
+// reold_session cookie (the Reold JWT) so every Reold app shares sign-in.
 //
 // Env (wrangler secret put ...): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET,
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, JWT_SECRET
@@ -136,9 +138,15 @@ async function startAuth(env, request, providerName) {
 	// Never hand a token to an origin that is not allowlisted.
 	const targetOrigin = allowedOrigins(env).includes(origin) ? origin : '';
 	if (popup && !targetOrigin) return new Response('Origin not allowed', { status: 403 });
+	// Redirect fallback target: only allowlisted origins, never open redirect.
+	let returnUrl = '';
+	try {
+		const r = new URL(url.searchParams.get('return') || '');
+		if (allowedOrigins(env).includes(r.origin)) returnUrl = r.toString();
+	} catch { /* no/invalid return */ }
 
 	const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
-	const flow = b64urlJson({ popup, origin: targetOrigin });
+	const flow = b64urlJson({ popup, origin: targetOrigin, returnUrl });
 	const authorize = new URL(p.authorize);
 	authorize.searchParams.set('client_id', p.clientId(env));
 	authorize.searchParams.set('redirect_uri', `${url.origin}/${providerName}/callback`);
@@ -195,24 +203,40 @@ async function callback(env, request, providerName) {
 		provider: providerName
 	});
 	const clearCookie = 'reold_auth=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0';
+	const ttl = Number(env.JWT_TTL_SECONDS || 2592000);
+	const domain = url.hostname === 'reold.top' || url.hostname.endsWith('.reold.top')
+		? '; Domain=.reold.top' : '';
+	const sessionCookie =
+		`reold_session=${jwt}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${ttl}${domain}`;
+	const cookieHeaders = new Headers();
+	cookieHeaders.append('Set-Cookie', clearCookie);
+	cookieHeaders.append('Set-Cookie', sessionCookie);
 
 	if (flow.popup && allowedOrigins(env).includes(flow.origin)) {
 		const payload = JSON.stringify({ type: `${providerName}-auth`, token: jwt, user }).replace(/</g, '\\u003c');
 		return new Response(
 			`<!doctype html><script>window.opener&&window.opener.postMessage(${payload},${JSON.stringify(flow.origin)});window.close();</script>`,
-			{ headers: { 'Content-Type': 'text/html', 'Set-Cookie': clearCookie } }
+			{ headers: (() => { cookieHeaders.set('Content-Type', 'text/html'); return cookieHeaders; })() }
 		);
 	}
-	const back = new URL(env.DEFAULT_APP_ORIGIN || 'https://reold.top');
+	let back;
+	try {
+		back = new URL(flow.returnUrl);
+		if (!allowedOrigins(env).includes(back.origin)) throw new Error('not allowlisted');
+	} catch {
+		back = new URL(env.DEFAULT_APP_ORIGIN || 'https://reold.top');
+	}
 	back.searchParams.set('jwt', jwt);
 	back.searchParams.set('auth', providerName);
-	return new Response(null, { status: 302, headers: { Location: back.toString(), 'Set-Cookie': clearCookie } });
+	cookieHeaders.set('Location', back.toString());
+	return new Response(null, { status: 302, headers: cookieHeaders });
 }
 
 async function me(env, request, providerName) {
-	const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+	const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+		|| parseCookies(request).reold_session || '';
 	const claims = await verifyJwt(env, token);
-	if (!claims || (claims.provider && claims.provider !== providerName))
+	if (!claims || (providerName && claims.provider && claims.provider !== providerName))
 		return json(env, request, { error: 'unauthorized' }, 401);
 	return json(env, request, {
 		id: claims.sub,
@@ -220,7 +244,7 @@ async function me(env, request, providerName) {
 		avatar: claims.avatar,
 		email: claims.email,
 		email_verified: claims.email_verified,
-		provider: providerName
+		provider: claims.provider || providerName
 	});
 }
 
@@ -229,10 +253,21 @@ export default {
 		const { pathname } = new URL(request.url);
 		if (request.method === 'OPTIONS') return new Response(null, { headers: cors(env, request) });
 		const [, providerName, action] = pathname.split('/');
-		if (!PROVIDERS[providerName]) return new Response('Not found', { status: 404 });
-		if (!action) return startAuth(env, request, providerName);
+		if (providerName === 'me' && !action) return me(env, request, null);
+		if (providerName !== 'logout' && !PROVIDERS[providerName])
+			return new Response('Not found', { status: 404 });
+		if (!action && providerName !== 'logout') return startAuth(env, request, providerName);
 		if (action === 'callback') return callback(env, request, providerName);
 		if (action === 'me') return me(env, request, providerName);
+		if (providerName === 'logout') {
+			const url = new URL(request.url);
+			const domain = url.hostname.endsWith('.reold.top') || url.hostname === 'reold.top'
+				? '; Domain=.reold.top' : '';
+			return new Response(null, { status: 204, headers: {
+				...cors(env, request),
+				'Set-Cookie': `reold_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0${domain}`
+			} });
+		}
 		return new Response('Not found', { status: 404 });
 	}
 };
