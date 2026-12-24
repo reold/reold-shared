@@ -50,6 +50,8 @@ committed, so **rebuild + commit dist with every src change**
   secrets; CF API uploads must use `keep_bindings: [secret_text]` and
   verify the new version's binding list before promoting it.
 - Apps opt in by rendering `<GoogleSignin />` next to `<DiscordSignin />`.
+  Both show signed out; signed in via one provider, the other component
+  renders nothing (only the active provider's connected state shows).
 
 ## Security notes
 

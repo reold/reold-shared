@@ -25,6 +25,9 @@ Same flow as Discord, same Reold JWT. Render both buttons and let the user pick:
 <GoogleSignin />
 ```
 
+Signed out, both buttons show. Signed in via one provider, only that
+provider's connected state shows — the other button renders nothing.
+
 Backend + deploy steps: see `CONTEXT.md` and `auth-worker/`.
 
 ## Theming sign-in components

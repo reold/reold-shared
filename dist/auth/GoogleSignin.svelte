@@ -15,7 +15,9 @@
   <div class="google-connected">
     {#if $currentUser.avatar}
       <img src={$currentUser.avatar} alt="" class="avatar" referrerpolicy="no-referrer" />
-    {:else}
+    {:else if !$currentUser}
+  <!-- Signed out only: when signed in via the other provider, render
+       nothing so mounting both buttons shows just the connected state. -->
       <div class="avatar placeholder">?</div>
     {/if}
     <span class="label">
